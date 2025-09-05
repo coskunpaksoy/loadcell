@@ -31,7 +31,7 @@ app = FastAPI(title="Load Cell Monitoring System", version="1.0.0")
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-# Global variables for load cell simulation
+# Global variables for load cell simulation and system info
 current_weight = 0.0
 tare_weight = 0.0
 calibration_factor = 1.0
@@ -40,6 +40,14 @@ max_weight = float('-inf')
 alarm_min = 0.0
 alarm_max = 100.0
 alarm_enabled = False
+
+# System info globals
+system_info = {
+    "part_number": "",
+    "serial_number": "",
+    "date_time": "",
+    "operator": ""
+}
 
 # Models
 class LoadCellReading(BaseModel):
