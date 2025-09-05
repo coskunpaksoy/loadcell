@@ -72,6 +72,20 @@ class SystemSettings(BaseModel):
     sampling_rate: int  # Hz
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
+class SystemInfo(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    part_number: str
+    serial_number: str
+    date_time: str
+    operator: str
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+class SystemInfoCreate(BaseModel):
+    part_number: str
+    serial_number: str  
+    date_time: str
+    operator: str
+
 # Load cell simulation functions
 def simulate_load_cell_raw_reading():
     """Simulate raw load cell reading with some noise"""
