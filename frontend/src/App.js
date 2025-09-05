@@ -19,6 +19,12 @@ const LoadCellDashboard = () => {
     alarmMax: 100,
     alarmEnabled: false
   });
+  const [systemInfo, setSystemInfo] = useState({
+    part_number: '',
+    serial_number: '',
+    date_time: '',
+    operator: ''
+  });
   const [statistics, setStatistics] = useState(null);
   const [activeTab, setActiveTab] = useState('monitor');
 
