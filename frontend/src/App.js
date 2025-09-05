@@ -28,6 +28,12 @@ const LoadCellDashboard = () => {
   const [statistics, setStatistics] = useState(null);
   const [activeTab, setActiveTab] = useState('monitor');
 
+  // Navigation handler with useCallback to prevent re-render issues
+  const handleTabChange = useCallback((tabName) => {
+    console.log(`Switching to tab: ${tabName}`);
+    setActiveTab(tabName);
+  }, []);
+
   // WebSocket connection for real-time data
   useEffect(() => {
     const wsUrl = `${BACKEND_URL.replace('http', 'ws')}/api/ws/realtime`;
