@@ -251,6 +251,28 @@ const LoadCellDashboard = () => {
       {/* Main Content */}
       {activeTab === 'monitor' && (
         <div className="monitor-tab">
+          {/* System Info Display */}
+          <div className="system-info-display">
+            <div className="info-grid">
+              <div className="info-item">
+                <span className="info-label">PART Number:</span>
+                <span className="info-value">{systemInfo.part_number || 'Belirtilmedi'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Seri NO:</span>
+                <span className="info-value">{systemInfo.serial_number || 'Belirtilmedi'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Tarih/Saat:</span>
+                <span className="info-value">{systemInfo.date_time || 'Belirtilmedi'}</span>
+              </div>
+              <div className="info-item">
+                <span className="info-label">Operatör:</span>
+                <span className="info-value">{systemInfo.operator || 'Belirtilmedi'}</span>
+              </div>
+            </div>
+          </div>
+
           {/* Alarm Status */}
           {alarmStatus && (
             <div className="alarm-alert">
