@@ -298,42 +298,100 @@ const LoadCellDashboard = () => {
 
       {activeTab === 'settings' && (
         <div className="settings-tab">
-          <h3>Alarm Ayarları</h3>
-          <div className="settings-form">
-            <div className="form-group">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={settings.alarmEnabled}
-                  onChange={(e) => setSettings({...settings, alarmEnabled: e.target.checked})}
-                />
-                Alarm Sistemi Aktif
-              </label>
+          <div className="settings-sections">
+            {/* System Information Section */}
+            <div className="settings-section">
+              <h3>Sistem Bilgileri</h3>
+              <div className="settings-form">
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>PART Number:</label>
+                    <input
+                      type="text"
+                      value={systemInfo.part_number}
+                      onChange={(e) => setSystemInfo({...systemInfo, part_number: e.target.value})}
+                      placeholder="Part numarasını girin"
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>Seri NO:</label>
+                    <input
+                      type="text"
+                      value={systemInfo.serial_number}
+                      onChange={(e) => setSystemInfo({...systemInfo, serial_number: e.target.value})}
+                      placeholder="Seri numarasını girin"
+                    />
+                  </div>
+                </div>
+                
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Tarih ve SAAT:</label>
+                    <input
+                      type="datetime-local"
+                      value={systemInfo.date_time}
+                      onChange={(e) => setSystemInfo({...systemInfo, date_time: e.target.value})}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label>OPERatör:</label>
+                    <input
+                      type="text"
+                      value={systemInfo.operator}
+                      onChange={(e) => setSystemInfo({...systemInfo, operator: e.target.value})}
+                      placeholder="Operatör adını girin"
+                    />
+                  </div>
+                </div>
+                
+                <button className="update-btn" onClick={handleSystemInfoUpdate}>
+                  Sistem Bilgilerini Güncelle
+                </button>
+              </div>
             </div>
-            
-            <div className="form-group">
-              <label>Minimum Ağırlık Alarmı (kg):</label>
-              <input
-                type="number"
-                value={settings.alarmMin}
-                onChange={(e) => setSettings({...settings, alarmMin: parseFloat(e.target.value) || 0})}
-                step="0.1"
-              />
+
+            {/* Alarm Settings Section */}
+            <div className="settings-section">
+              <h3>Alarm Ayarları</h3>
+              <div className="settings-form">
+                <div className="form-group">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={settings.alarmEnabled}
+                      onChange={(e) => setSettings({...settings, alarmEnabled: e.target.checked})}
+                    />
+                    Alarm Sistemi Aktif
+                  </label>
+                </div>
+                
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>Minimum Ağırlık Alarmı (kg):</label>
+                    <input
+                      type="number"
+                      value={settings.alarmMin}
+                      onChange={(e) => setSettings({...settings, alarmMin: parseFloat(e.target.value) || 0})}
+                      step="0.1"
+                    />
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Maksimum Ağırlık Alarmı (kg):</label>
+                    <input
+                      type="number"
+                      value={settings.alarmMax}
+                      onChange={(e) => setSettings({...settings, alarmMax: parseFloat(e.target.value) || 100})}
+                      step="0.1"
+                    />
+                  </div>
+                </div>
+                
+                <button className="update-btn" onClick={handleAlarmSettingsUpdate}>
+                  Alarm Ayarlarını Güncelle
+                </button>
+              </div>
             </div>
-            
-            <div className="form-group">
-              <label>Maksimum Ağırlık Alarmı (kg):</label>
-              <input
-                type="number"
-                value={settings.alarmMax}
-                onChange={(e) => setSettings({...settings, alarmMax: parseFloat(e.target.value) || 100})}
-                step="0.1"
-              />
-            </div>
-            
-            <button className="update-btn" onClick={handleAlarmSettingsUpdate}>
-              Ayarları Güncelle
-            </button>
           </div>
         </div>
       )}
