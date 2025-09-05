@@ -132,6 +132,16 @@ const LoadCellDashboard = () => {
     }
   };
 
+  const handleSystemInfoUpdate = async () => {
+    try {
+      await axios.post(`${API}/settings/system`, systemInfo);
+      alert('Sistem bilgileri güncellendi!');
+    } catch (error) {
+      console.error('Error updating system info:', error);
+      alert('Sistem bilgileri güncellenirken hata oluştu!');
+    }
+  };
+
   const handleAlarmSettingsUpdate = async () => {
     try {
       await axios.post(`${API}/settings/alarm`, null, {
