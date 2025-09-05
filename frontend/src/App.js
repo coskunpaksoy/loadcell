@@ -78,6 +78,15 @@ const LoadCellDashboard = () => {
     loadStatistics();
   }, []);
 
+  const loadSystemInfo = async () => {
+    try {
+      const response = await axios.get(`${API}/settings/system`);
+      setSystemInfo(response.data);
+    } catch (error) {
+      console.error('Error loading system info:', error);
+    }
+  };
+
   const loadAlarmSettings = async () => {
     try {
       const response = await axios.get(`${API}/settings/alarm`);
