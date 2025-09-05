@@ -74,6 +74,7 @@ const LoadCellDashboard = () => {
   // Load settings and statistics
   useEffect(() => {
     loadAlarmSettings();
+    loadSystemInfo();
     loadStatistics();
   }, []);
 
