@@ -209,6 +209,11 @@ async def get_reading_history(hours: int = 24):
         {"timestamp": {"$gte": start_time}}
     ).sort("timestamp", -1).limit(1000).to_list(1000)
     
+    # Convert ObjectId to string for JSON serialization
+    for reading in readings:
+        if '_id' in reading:
+            reading['_id'] = str(reading['_id'])
+    
     return readings
 
 @api_router.get("/export/csv")
