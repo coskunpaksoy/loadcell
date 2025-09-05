@@ -195,6 +195,29 @@ async def calibrate_system(known_weight: float):
         "raw_reading": raw_value
     }
 
+@api_router.get("/settings/system")
+async def get_system_info():
+    """Get system information"""
+    return system_info
+
+@api_router.post("/settings/system")
+async def set_system_info(info: SystemInfoCreate):
+    """Set system information"""
+    global system_info
+    
+    system_info.update({
+        "part_number": info.part_number,
+        "serial_number": info.serial_number,
+        "date_time": info.date_time,
+        "operator": info.operator
+    })
+    
+    # Store in database
+    system_info_doc = SystemInfo(**system_info)
+    await db.system_info.insert_one(system_info_doc.dict())
+    
+    return {"message": "System information updated successfully", "data": system_info}
+
 @api_router.get("/settings/alarm")
 async def get_alarm_settings():
     """Get alarm settings"""
