@@ -1,56 +1,309 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, WebSocket, HTTPException
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import asyncio
+import json
+import csv
+import io
 from pathlib import Path
 from pydantic import BaseModel, Field
-from typing import List
+from typing import List, Optional
 import uuid
-from datetime import datetime
-
+from datetime import datetime, timedelta
+import random
+import math
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+mongo_url = os.environ.get('MONGO_URL', 'mongodb://localhost:27017')
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ.get('DB_NAME', 'loadcell_db')]
 
 # Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Load Cell Monitoring System", version="1.0.0")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+# Global variables for load cell simulation
+current_weight = 0.0
+tare_weight = 0.0
+calibration_factor = 1.0
+min_weight = float('inf')
+max_weight = float('-inf')
+alarm_min = 0.0
+alarm_max = 100.0
+alarm_enabled = False
 
-# Define Models
-class StatusCheck(BaseModel):
+# Models
+class LoadCellReading(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
+    raw_value: float
+    calibrated_weight: float
+    tare_applied: float
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    unit: str = "kg"
+
+class CalibrationData(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    known_weight: float
+    raw_reading: float
+    calibration_factor: float
     timestamp: datetime = Field(default_factory=datetime.utcnow)
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+class AlarmSettings(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    min_weight: float
+    max_weight: float
+    enabled: bool
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
 
-# Add your routes to the router instead of directly to app
+class SystemSettings(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    tare_weight: float
+    calibration_factor: float
+    unit: str
+    sampling_rate: int  # Hz
+    timestamp: datetime = Field(default_factory=datetime.utcnow)
+
+# Load cell simulation functions
+def simulate_load_cell_raw_reading():
+    """Simulate raw load cell reading with some noise"""
+    base_weight = 50.0  # Base weight in kg
+    noise = random.uniform(-0.5, 0.5)  # Noise
+    drift = math.sin(datetime.now().timestamp() / 60) * 2  # Slow drift
+    return base_weight + noise + drift + random.uniform(-10, 50)
+
+def calibrate_reading(raw_value: float) -> float:
+    """Apply calibration factor to raw reading"""
+    return raw_value * calibration_factor
+
+def apply_tare(calibrated_weight: float) -> float:
+    """Apply tare to calibrated weight"""
+    return max(0.0, calibrated_weight - tare_weight)
+
+async def get_current_reading() -> LoadCellReading:
+    """Get current load cell reading"""
+    global current_weight, min_weight, max_weight
+    
+    raw_value = simulate_load_cell_raw_reading()
+    calibrated = calibrate_reading(raw_value)
+    final_weight = apply_tare(calibrated)
+    
+    current_weight = final_weight
+    
+    # Update min/max
+    if final_weight < min_weight:
+        min_weight = final_weight
+    if final_weight > max_weight:
+        max_weight = final_weight
+    
+    reading = LoadCellReading(
+        raw_value=raw_value,
+        calibrated_weight=calibrated,
+        tare_applied=final_weight
+    )
+    
+    # Store in database
+    await db.readings.insert_one(reading.dict())
+    
+    return reading
+
+# API Endpoints
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Load Cell Monitoring System API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.dict()
-    status_obj = StatusCheck(**status_dict)
-    _ = await db.status_checks.insert_one(status_obj.dict())
-    return status_obj
+@api_router.get("/reading/current")
+async def get_current_weight():
+    """Get current weight reading"""
+    reading = await get_current_reading()
+    return {
+        "weight": reading.tare_applied,
+        "unit": reading.unit,
+        "timestamp": reading.timestamp,
+        "raw_value": reading.raw_value,
+        "min_weight": min_weight if min_weight != float('inf') else 0,
+        "max_weight": max_weight if max_weight != float('-inf') else 0
+    }
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    status_checks = await db.status_checks.find().to_list(1000)
-    return [StatusCheck(**status_check) for status_check in status_checks]
+@api_router.post("/tare")
+async def set_tare():
+    """Set current weight as tare (zero)"""
+    global tare_weight, min_weight, max_weight
+    raw_value = simulate_load_cell_raw_reading()
+    calibrated = calibrate_reading(raw_value)
+    tare_weight = calibrated
+    
+    # Reset min/max after tare
+    min_weight = float('inf')
+    max_weight = float('-inf')
+    
+    return {"message": "Tare set successfully", "tare_weight": tare_weight}
+
+@api_router.post("/calibrate")
+async def calibrate_system(known_weight: float):
+    """Calibrate the system with a known weight"""
+    global calibration_factor
+    raw_value = simulate_load_cell_raw_reading()
+    
+    if raw_value <= 0:
+        raise HTTPException(status_code=400, detail="Invalid raw reading for calibration")
+    
+    calibration_factor = known_weight / raw_value
+    
+    # Store calibration data
+    cal_data = CalibrationData(
+        known_weight=known_weight,
+        raw_reading=raw_value,
+        calibration_factor=calibration_factor
+    )
+    await db.calibrations.insert_one(cal_data.dict())
+    
+    return {
+        "message": "Calibration successful",
+        "calibration_factor": calibration_factor,
+        "known_weight": known_weight,
+        "raw_reading": raw_value
+    }
+
+@api_router.get("/settings/alarm")
+async def get_alarm_settings():
+    """Get alarm settings"""
+    return {
+        "min_weight": alarm_min,
+        "max_weight": alarm_max,
+        "enabled": alarm_enabled
+    }
+
+@api_router.post("/settings/alarm")
+async def set_alarm_settings(min_weight: float, max_weight: float, enabled: bool):
+    """Set alarm settings"""
+    global alarm_min, alarm_max, alarm_enabled
+    alarm_min = min_weight
+    alarm_max = max_weight
+    alarm_enabled = enabled
+    
+    # Store in database
+    alarm_settings = AlarmSettings(
+        min_weight=min_weight,
+        max_weight=max_weight,
+        enabled=enabled
+    )
+    await db.alarm_settings.insert_one(alarm_settings.dict())
+    
+    return {"message": "Alarm settings updated successfully"}
+
+@api_router.get("/readings/history")
+async def get_reading_history(hours: int = 24):
+    """Get historical readings"""
+    start_time = datetime.utcnow() - timedelta(hours=hours)
+    
+    readings = await db.readings.find(
+        {"timestamp": {"$gte": start_time}}
+    ).sort("timestamp", -1).limit(1000).to_list(1000)
+    
+    return readings
+
+@api_router.get("/export/csv")
+async def export_readings_csv(hours: int = 24):
+    """Export readings to CSV"""
+    start_time = datetime.utcnow() - timedelta(hours=hours)
+    
+    readings = await db.readings.find(
+        {"timestamp": {"$gte": start_time}}
+    ).sort("timestamp", 1).to_list(None)
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    
+    # Write header
+    writer.writerow(['Timestamp', 'Weight (kg)', 'Raw Value', 'Calibrated Weight'])
+    
+    # Write data
+    for reading in readings:
+        writer.writerow([
+            reading['timestamp'].isoformat(),
+            reading['tare_applied'],
+            reading['raw_value'],
+            reading['calibrated_weight']
+        ])
+    
+    output.seek(0)
+    
+    def iter_csv():
+        yield output.getvalue()
+    
+    return StreamingResponse(
+        iter_csv(),
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=loadcell_readings.csv"}
+    )
+
+@api_router.get("/statistics")
+async def get_statistics(hours: int = 24):
+    """Get statistical data"""
+    start_time = datetime.utcnow() - timedelta(hours=hours)
+    
+    readings = await db.readings.find(
+        {"timestamp": {"$gte": start_time}}
+    ).to_list(None)
+    
+    if not readings:
+        return {"message": "No data available"}
+    
+    weights = [r['tare_applied'] for r in readings]
+    
+    return {
+        "total_readings": len(readings),
+        "average_weight": sum(weights) / len(weights),
+        "min_weight": min(weights),
+        "max_weight": max(weights),
+        "current_weight": current_weight,
+        "time_range_hours": hours
+    }
+
+# WebSocket for real-time data
+@api_router.websocket("/ws/realtime")
+async def websocket_realtime(websocket: WebSocket):
+    """WebSocket endpoint for real-time weight data"""
+    await websocket.accept()
+    
+    try:
+        while True:
+            reading = await get_current_reading()
+            
+            # Check alarms
+            alarm_status = None
+            if alarm_enabled:
+                if reading.tare_applied < alarm_min:
+                    alarm_status = f"LOW_WEIGHT_ALARM: {reading.tare_applied:.2f} kg < {alarm_min:.2f} kg"
+                elif reading.tare_applied > alarm_max:
+                    alarm_status = f"HIGH_WEIGHT_ALARM: {reading.tare_applied:.2f} kg > {alarm_max:.2f} kg"
+            
+            data = {
+                "weight": reading.tare_applied,
+                "raw_value": reading.raw_value,
+                "calibrated_weight": reading.calibrated_weight,
+                "unit": reading.unit,
+                "timestamp": reading.timestamp.isoformat(),
+                "min_weight": min_weight if min_weight != float('inf') else 0,
+                "max_weight": max_weight if max_weight != float('-inf') else 0,
+                "alarm_status": alarm_status
+            }
+            
+            await websocket.send_json(data)
+            await asyncio.sleep(0.5)  # 2 Hz sampling rate
+            
+    except Exception as e:
+        logging.error(f"WebSocket error: {e}")
+        await websocket.close()
 
 # Include the router in the main app
 app.include_router(api_router)
@@ -58,7 +311,7 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
