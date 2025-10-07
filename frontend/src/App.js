@@ -427,7 +427,7 @@ const LoadCellDashboard = () => {
                     />
                   </div>
                   <div className="form-group">
-                    <label>OPERatör:</label>
+                    <label>OPERATOR:</label>
                     <input
                       type="text"
                       value={systemInfo.operator}
