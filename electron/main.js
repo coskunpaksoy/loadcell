@@ -207,6 +207,145 @@ app.on('will-quit', () => {
   stopBackend();
 });
 
+// IPC Handlers for native desktop functionality
+ipcMain.handle('api-call', async (event, { endpoint, method, data }) => {
+  try {
+    const url = `http://localhost:8001${endpoint}`;
+    const config = { method, url };
+    
+    if (data && (method === 'POST' || method === 'PUT')) {
+      config.data = data;
+    } else if (data && method === 'GET') {
+      config.params = data;
+    }
+    
+    const response = await axios(config);
+    return response.data;
+  } catch (error) {
+    console.error('API call failed:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('get-serial-ports', async () => {
+  try {
+    const response = await axios.get('http://localhost:8001/api/serial/ports');
+    return response.data;
+  } catch (error) {
+    console.error('Failed to get serial ports:', error);
+    return { ports: [] };
+  }
+});
+
+ipcMain.handle('connect-serial', async (event, { port, baudrate }) => {
+  try {
+    const response = await axios.post('http://localhost:8001/api/serial/connect', null, {
+      params: { port, baudrate }
+    });
+    return response.data;
+  } catch (error) {
+    console.error('Serial connection failed:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('disconnect-serial', async () => {
+  try {
+    const response = await axios.post('http://localhost:8001/api/serial/disconnect');
+    return response.data;
+  } catch (error) {
+    console.error('Serial disconnection failed:', error);
+    throw error;
+  }
+});
+
+ipcMain.handle('get-serial-status', async () => {
+  try {
+    const response = await axios.get('http://localhost:8001/api/serial/status');
+    return response.data;
+  } catch (error) {
+    console.error('Failed to get serial status:', error);
+    return { connected: false };
+  }
+});
+
+ipcMain.handle('show-save-dialog', async (event, options) => {
+  const result = await dialog.showSaveDialog(mainWindow, options);
+  return result;
+});
+
+ipcMain.handle('show-open-dialog', async (event, options) => {
+  const result = await dialog.showOpenDialog(mainWindow, options);
+  return result;
+});
+
+ipcMain.handle('minimize-window', () => {
+  if (mainWindow) mainWindow.minimize();
+});
+
+ipcMain.handle('maximize-window', () => {
+  if (mainWindow) {
+    if (mainWindow.isMaximized()) {
+      mainWindow.unmaximize();
+    } else {
+      mainWindow.maximize();
+    }
+  }
+});
+
+ipcMain.handle('close-window', () => {
+  if (mainWindow) mainWindow.close();
+});
+
+ipcMain.handle('get-system-info', () => {
+  const os = require('os');
+  return {
+    platform: process.platform,
+    arch: process.arch,
+    version: process.version,
+    hostname: os.hostname(),
+    username: os.userInfo().username,
+    memory: Math.round(os.totalmem() / 1024 / 1024 / 1024) + ' GB'
+  };
+});
+
+ipcMain.handle('save-file', async (event, { filePath, data }) => {
+  const fs = require('fs').promises;
+  try {
+    await fs.writeFile(filePath, data, 'utf8');
+    return { success: true };
+  } catch (error) {
+    console.error('File save failed:', error);
+    return { success: false, error: error.message };
+  }
+});
+
+ipcMain.handle('show-notification', (event, { title, body }) => {
+  new Notification({ title, body }).show();
+});
+
+// Real-time weight data broadcasting
+let weightDataInterval;
+function startWeightDataBroadcast() {
+  weightDataInterval = setInterval(async () => {
+    try {
+      const response = await axios.get('http://localhost:8001/api/reading/current');
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('weight-data', response.data);
+      }
+    } catch (error) {
+      // Silently handle errors for real-time data
+    }
+  }, 500); // 2Hz update rate
+}
+
+function stopWeightDataBroadcast() {
+  if (weightDataInterval) {
+    clearInterval(weightDataInterval);
+    weightDataInterval = null;
+  }
+}
+
 // Handle certificate errors
 app.on('certificate-error', (event, webContents, url, error, certificate, callback) => {
   if (url.startsWith('http://localhost')) {
