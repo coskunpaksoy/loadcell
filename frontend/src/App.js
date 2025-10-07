@@ -299,19 +299,19 @@ const LoadCellDashboard = () => {
           className={activeTab === 'monitor' ? 'active' : ''}
           onClick={() => handleTabChange('monitor')}
         >
-          İzleme
+          İZLEME
         </button>
         <button 
           className={activeTab === 'settings' ? 'active' : ''}
           onClick={() => handleTabChange('settings')}
         >
-          Ayarlar
+          AYARLAR
         </button>
         <button 
           className={activeTab === 'history' ? 'active' : ''}
           onClick={() => handleTabChange('history')}
         >
-          Geçmiş
+          GEÇMİŞ
         </button>
       </div>
 
