@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import axios from 'axios';
+import DesktopLoadCellApp from './DesktopApp';
 
 // Configure axios for offline operation
 axios.defaults.timeout = 5000; // 5 second timeout
