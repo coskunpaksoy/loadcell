@@ -611,11 +611,20 @@ const LoadCellDashboard = () => {
 };
 
 function App() {
-  return (
-    <div className="App">
-      <LoadCellDashboard />
-    </div>
-  );
+  // Check if running in Electron (native desktop mode)
+  const isElectron = window.electronAPI !== undefined;
+  
+  if (isElectron) {
+    // Native desktop mode
+    return <DesktopLoadCellApp />;
+  } else {
+    // Fallback web mode
+    return (
+      <div className="App">
+        <LoadCellDashboard />
+      </div>
+    );
+  }
 }
 
 export default App;
