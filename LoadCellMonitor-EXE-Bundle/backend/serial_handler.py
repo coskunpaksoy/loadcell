@@ -1,0 +1,236 @@
+"""
+RS232 Serial Communication Handler for Load Cell
+Supports various load cell protocols and data formats
+"""
+
+import serial
+import serial.tools.list_ports
+import threading
+import time
+import re
+import logging
+from typing import Optional, Dict, List, Callable
+import queue
+
+logger = logging.getLogger(__name__)
+
+class LoadCellSerialHandler:
+    def __init__(self):
+        self.port = None
+        self.baudrate = 9600
+        self.serial_connection = None
+        self.is_connected = False
+        self.data_callback = None
+        self.read_thread = None
+        self.stop_reading = False
+        self.data_queue = queue.Queue()
+        
+        # Load cell data parsing patterns
+        self.patterns = {
+            'standard': re.compile(r'([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?'),
+            'mettler': re.compile(r'S\s+([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?'),
+            'sartorius': re.compile(r'([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s+[A-Z]*'),
+            'ohaus': re.compile(r'([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s*[A-Z]*'),
+            'custom': re.compile(r'WEIGHT:([+-]?\d*\.?\d+),UNIT:(\w+)')
+        }
+        
+    def get_available_ports(self) -> List[Dict[str, str]]:
+        """Get list of available serial ports"""
+        ports = []
+        for port in serial.tools.list_ports.comports():
+            ports.append({
+                'port': port.device,
+                'description': port.description,
+                'manufacturer': getattr(port, 'manufacturer', 'Unknown')
+            })
+        return ports
+    
+    def connect(self, port: str, baudrate: int = 9600, timeout: float = 1.0) -> bool:
+        """Connect to serial port"""
+        try:
+            if self.is_connected:
+                self.disconnect()
+            
+            self.port = port
+            self.baudrate = baudrate
+            
+            self.serial_connection = serial.Serial(
+                port=port,
+                baudrate=baudrate,
+                bytesize=serial.EIGHTBITS,
+                parity=serial.PARITY_NONE,
+                stopbits=serial.STOPBITS_ONE,
+                timeout=timeout,
+                xonxoff=False,
+                rtscts=False,
+                dsrdtr=False
+            )
+            
+            if self.serial_connection.is_open:
+                self.is_connected = True
+                logger.info(f"Successfully connected to {port} at {baudrate} baud")
+                self.start_reading()
+                return True
+            else:
+                logger.error(f"Failed to open port {port}")
+                return False
+                
+        except serial.SerialException as e:
+            logger.error(f"Serial connection error: {e}")
+            return False
+        except Exception as e:
+            logger.error(f"Unexpected error connecting to serial: {e}")
+            return False
+    
+    def disconnect(self):
+        """Disconnect from serial port"""
+        try:
+            self.stop_reading = True
+            if self.read_thread and self.read_thread.is_alive():
+                self.read_thread.join(timeout=2.0)
+            
+            if self.serial_connection and self.serial_connection.is_open:
+                self.serial_connection.close()
+                
+            self.is_connected = False
+            logger.info("Serial connection closed")
+            
+        except Exception as e:
+            logger.error(f"Error disconnecting serial: {e}")
+    
+    def start_reading(self):
+        """Start reading data from serial port in background thread"""
+        if not self.is_connected:
+            return
+        
+        self.stop_reading = False
+        self.read_thread = threading.Thread(target=self._read_loop, daemon=True)
+        self.read_thread.start()
+    
+    def _read_loop(self):
+        """Background thread for reading serial data"""
+        buffer = ""
+        
+        while not self.stop_reading and self.is_connected:
+            try:
+                if self.serial_connection.in_waiting > 0:
+                    # Read available data
+                    data = self.serial_connection.read(self.serial_connection.in_waiting)
+                    decoded_data = data.decode('ascii', errors='ignore')
+                    buffer += decoded_data
+                    
+                    # Process complete lines
+                    while '\r\n' in buffer or '\n' in buffer:
+                        if '\r\n' in buffer:
+                            line, buffer = buffer.split('\r\n', 1)
+                        else:
+                            line, buffer = buffer.split('\n', 1)
+                        
+                        if line.strip():
+                            self._process_line(line.strip())
+                
+                time.sleep(0.01)  # Small delay to prevent CPU overload
+                
+            except serial.SerialException as e:
+                logger.error(f"Serial read error: {e}")
+                self.is_connected = False
+                break
+            except Exception as e:
+                logger.error(f"Unexpected error reading serial: {e}")
+                time.sleep(0.1)
+    
+    def _process_line(self, line: str):
+        """Process a line of data from load cell"""
+        try:
+            weight_data = self.parse_weight_data(line)
+            if weight_data:
+                # Put data in queue for main thread
+                self.data_queue.put(weight_data)
+                
+                # Call callback if set
+                if self.data_callback:
+                    self.data_callback(weight_data)
+                    
+        except Exception as e:
+            logger.error(f"Error processing line '{line}': {e}")
+    
+    def parse_weight_data(self, data: str) -> Optional[Dict]:
+        """Parse weight data from various load cell formats"""
+        data = data.strip()
+        
+        # Try different parsing patterns
+        for pattern_name, pattern in self.patterns.items():
+            match = pattern.search(data)
+            if match:
+                try:
+                    if pattern_name == 'custom':
+                        weight = float(match.group(1))
+                        unit = match.group(2)
+                    else:
+                        weight = float(match.group(1))
+                        unit = match.group(2) if match.group(2) else 'kg'
+                    
+                    return {
+                        'weight': weight,
+                        'unit': unit,
+                        'raw_data': data,
+                        'pattern': pattern_name,
+                        'timestamp': time.time()
+                    }
+                except (ValueError, IndexError):
+                    continue
+        
+        logger.debug(f"Could not parse weight data: {data}")
+        return None
+    
+    def send_command(self, command: str) -> bool:
+        """Send command to load cell"""
+        try:
+            if not self.is_connected or not self.serial_connection:
+                return False
+            
+            command_bytes = (command + '\r\n').encode('ascii')
+            self.serial_connection.write(command_bytes)
+            self.serial_connection.flush()
+            
+            logger.debug(f"Sent command: {command}")
+            return True
+            
+        except Exception as e:
+            logger.error(f"Error sending command '{command}': {e}")
+            return False
+    
+    def tare(self) -> bool:
+        """Send tare command to load cell"""
+        # Common tare commands for different manufacturers
+        commands = ['T\r\n', 'TARE\r\n', 'Z\r\n', 'ZERO\r\n']
+        
+        for cmd in commands:
+            if self.send_command(cmd.strip()):
+                time.sleep(0.5)  # Wait for command to process
+                return True
+        
+        return False
+    
+    def get_latest_data(self) -> Optional[Dict]:
+        """Get latest data from queue (non-blocking)"""
+        try:
+            return self.data_queue.get_nowait()
+        except queue.Empty:
+            return None
+    
+    def set_data_callback(self, callback: Callable[[Dict], None]):
+        """Set callback function for real-time data"""
+        self.data_callback = callback
+    
+    def get_connection_info(self) -> Dict:
+        """Get current connection information"""
+        return {
+            'connected': self.is_connected,
+            'port': self.port,
+            'baudrate': self.baudrate,
+            'queue_size': self.data_queue.qsize()
+        }
+
+# Global serial handler instance
+serial_handler = LoadCellSerialHandler()
