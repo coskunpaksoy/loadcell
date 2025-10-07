@@ -445,7 +445,7 @@ const LoadCellDashboard = () => {
               <div className="settings-form">
                 <div className="connection-status-bar">
                   <span className={`connection-indicator ${serialConnected ? 'connected' : 'disconnected'}`}>
-                    {serialConnected ? '● Bağlı' : '● Bağlantısız'}
+                    {serialConnected ? '● BAĞLI' : '● BAĞLANTISIZ'}
                   </span>
                   <button 
                     className="refresh-btn" 
