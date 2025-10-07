@@ -51,22 +51,20 @@ const LoadCellDashboard = () => {
     ws.onmessage = (event) => {
       const data = JSON.parse(event.data);
       
-      // Batch all WebSocket state updates together to prevent interference
-      React.unstable_batchedUpdates(() => {
-        setCurrentWeight(data.weight);
-        setMinWeight(data.min_weight);
-        setMaxWeight(data.max_weight);
-        setUnit(data.unit);
-        setAlarmStatus(data.alarm_status);
+      // Update state in batches to prevent interference with navigation
+      setCurrentWeight(data.weight);
+      setMinWeight(data.min_weight);
+      setMaxWeight(data.max_weight);
+      setUnit(data.unit);
+      setAlarmStatus(data.alarm_status);
 
-        // Add to chart data (keep last 50 points)
-        setChartData(prev => {
-          const newData = [...prev, {
-            timestamp: new Date(data.timestamp),
-            weight: data.weight
-          }];
-          return newData.slice(-50);
-        });
+      // Add to chart data (keep last 50 points)
+      setChartData(prev => {
+        const newData = [...prev, {
+          timestamp: new Date(data.timestamp),
+          weight: data.weight
+        }];
+        return newData.slice(-50);
       });
     };
 
