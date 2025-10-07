@@ -361,6 +361,80 @@ async def get_statistics(hours: int = 24):
         "time_range_hours": hours
     }
 
+# Serial Port Management Endpoints
+@api_router.get("/serial/ports")
+async def get_serial_ports():
+    """Get available serial ports"""
+    try:
+        ports = serial_handler.get_available_ports()
+        return {"ports": ports}
+    except Exception as e:
+        logger.error(f"Error getting serial ports: {e}")
+        return {"ports": [], "error": str(e)}
+
+@api_router.post("/serial/connect")
+async def connect_serial(port: str, baudrate: int = 9600):
+    """Connect to serial port"""
+    global use_serial_connection
+    try:
+        success = serial_handler.connect(port, baudrate)
+        if success:
+            use_serial_connection = True
+            return {
+                "message": f"Connected to {port} at {baudrate} baud",
+                "connected": True,
+                "port": port,
+                "baudrate": baudrate
+            }
+        else:
+            return {
+                "message": f"Failed to connect to {port}",
+                "connected": False,
+                "error": "Connection failed"
+            }
+    except Exception as e:
+        logger.error(f"Error connecting to serial: {e}")
+        return {"connected": False, "error": str(e)}
+
+@api_router.post("/serial/disconnect")
+async def disconnect_serial():
+    """Disconnect from serial port"""
+    global use_serial_connection
+    try:
+        serial_handler.disconnect()
+        use_serial_connection = False
+        return {"message": "Serial disconnected", "connected": False}
+    except Exception as e:
+        logger.error(f"Error disconnecting serial: {e}")
+        return {"error": str(e)}
+
+@api_router.get("/serial/status")
+async def get_serial_status():
+    """Get serial connection status"""
+    try:
+        info = serial_handler.get_connection_info()
+        info['use_serial'] = use_serial_connection
+        return info
+    except Exception as e:
+        logger.error(f"Error getting serial status: {e}")
+        return {"connected": False, "error": str(e)}
+
+@api_router.post("/serial/command")
+async def send_serial_command(command: str):
+    """Send command to serial device"""
+    try:
+        if not serial_handler.is_connected:
+            return {"success": False, "error": "Not connected to serial device"}
+        
+        success = serial_handler.send_command(command)
+        return {
+            "success": success,
+            "message": f"Command '{command}' sent" if success else "Failed to send command"
+        }
+    except Exception as e:
+        logger.error(f"Error sending serial command: {e}")
+        return {"success": False, "error": str(e)}
+
 # WebSocket for real-time data
 @api_router.websocket("/ws/realtime")
 async def websocket_realtime(websocket: WebSocket):
