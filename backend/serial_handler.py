@@ -156,24 +156,53 @@ class LoadCellSerialHandler:
     def _read_loop(self):
         """Background thread for reading serial data"""
         buffer = ""
+        simulation_counter = 0
         
         while not self.stop_reading and self.is_connected:
             try:
-                if self.serial_connection.in_waiting > 0:
-                    # Read available data
-                    data = self.serial_connection.read(self.serial_connection.in_waiting)
-                    decoded_data = data.decode('ascii', errors='ignore')
-                    buffer += decoded_data
-                    
-                    # Process complete lines
-                    while '\r\n' in buffer or '\n' in buffer:
-                        if '\r\n' in buffer:
-                            line, buffer = buffer.split('\r\n', 1)
-                        else:
-                            line, buffer = buffer.split('\n', 1)
+                # Check if we have a real serial connection
+                if self.serial_connection and hasattr(self.serial_connection, 'in_waiting'):
+                    # Real serial port reading
+                    if self.serial_connection.in_waiting > 0:
+                        # Read available data
+                        data = self.serial_connection.read(self.serial_connection.in_waiting)
+                        decoded_data = data.decode('ascii', errors='ignore')
+                        buffer += decoded_data
                         
-                        if line.strip():
-                            self._process_line(line.strip())
+                        # Process complete lines
+                        while '\r\n' in buffer or '\n' in buffer:
+                            if '\r\n' in buffer:
+                                line, buffer = buffer.split('\r\n', 1)
+                            else:
+                                line, buffer = buffer.split('\n', 1)
+                            
+                            if line.strip():
+                                self._process_line(line.strip())
+                else:
+                    # Simulation mode - generate realistic load cell data
+                    simulation_counter += 1
+                    if simulation_counter % 100 == 0:  # Generate data every ~1 second
+                        # Generate simulated load cell response
+                        import random
+                        import math
+                        
+                        base_weight = 50.0
+                        noise = random.uniform(-0.2, 0.2)
+                        trend = math.sin(simulation_counter / 200) * 5
+                        weight = base_weight + trend + noise
+                        
+                        # Format as different protocols randomly
+                        protocols = [
+                            f"{weight:.2f} kg",           # Standard
+                            f"S {weight:.2f} kg",         # Mettler Toledo  
+                            f"{weight:.2f} kg ST",        # Sartorius
+                            f"{weight:.2f} kg OK",        # Ohaus
+                            f"WEIGHT:{weight:.2f},UNIT:kg" # Custom
+                        ]
+                        
+                        protocol_data = random.choice(protocols)
+                        self._process_line(protocol_data)
+                        logger.debug(f"Generated simulated data: {protocol_data}")
                 
                 time.sleep(0.01)  # Small delay to prevent CPU overload
                 
