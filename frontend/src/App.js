@@ -506,7 +506,7 @@ const LoadCellDashboard = () => {
                       className="disconnect-btn"
                       onClick={handleSerialDisconnect}
                     >
-                      ❌ Bağlantıyı Kes
+                      ❌ BAĞLANTIYI KES
                     </button>
                   )}
                 </div>
