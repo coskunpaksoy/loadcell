@@ -125,6 +125,30 @@ const LoadCellDashboard = () => {
     }
   };
 
+  const loadSerialPorts = async () => {
+    try {
+      const response = await axios.get(`${API}/serial/ports`);
+      setSerialPorts(response.data.ports || []);
+    } catch (error) {
+      console.error('Error loading serial ports:', error);
+    }
+  };
+
+  const checkSerialStatus = async () => {
+    try {
+      const response = await axios.get(`${API}/serial/status`);
+      setSerialConnected(response.data.connected || false);
+      if (response.data.port) {
+        setSelectedPort(response.data.port);
+      }
+      if (response.data.baudrate) {
+        setBaudRate(response.data.baudrate);
+      }
+    } catch (error) {
+      console.error('Error checking serial status:', error);
+    }
+  };
+
   const handleTare = async () => {
     try {
       await axios.post(`${API}/tare`);
