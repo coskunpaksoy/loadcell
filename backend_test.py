@@ -290,11 +290,12 @@ def main():
     print("🚀 Starting Load Cell Monitoring System API Tests")
     print("=" * 60)
     
-    # Initialize tester
-    tester = LoadCellAPITester("http://localhost:8001")
+    # Initialize tester with public URL
+    tester = LoadCellAPITester("https://force-measure.preview.emergentagent.com")
     
-    # Run all tests
+    # Run all tests - Original 9 + New 5 = 14 total tests
     tests = [
+        # Original 9 endpoints
         tester.test_root_endpoint,
         tester.test_current_reading,
         tester.test_tare_function,
@@ -303,10 +304,21 @@ def main():
         tester.test_alarm_settings_post,
         tester.test_statistics,
         tester.test_reading_history,
-        tester.test_csv_export
+        tester.test_csv_export,
+        
+        # New 5 endpoints
+        tester.test_system_info_get,
+        tester.test_system_info_post,
+        tester.test_serial_ports,
+        tester.test_serial_status,
+        tester.test_serial_connect,
+        tester.test_serial_disconnect,
+        tester.test_serial_command
     ]
     
     print(f"\n📋 Running {len(tests)} API tests...")
+    print("   - Original 9 endpoints from previous tests")
+    print("   - New 5 serial endpoints + 2 system info endpoints")
     
     for test in tests:
         try:
