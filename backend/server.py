@@ -16,6 +16,7 @@ import uuid
 from datetime import datetime, timedelta
 import random
 import math
+from serial_handler import serial_handler
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
