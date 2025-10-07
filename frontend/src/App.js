@@ -432,7 +432,7 @@ const LoadCellDashboard = () => {
                       type="text"
                       value={systemInfo.operator}
                       onChange={(e) => setSystemInfo({...systemInfo, operator: e.target.value})}
-                      placeholder="Operatör adını girin"
+                      placeholder="Operator adını girin"
                     />
                   </div>
                 </div>
