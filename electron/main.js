@@ -57,7 +57,7 @@ async function createWindow() {
   // Start backend first
   await startBackend();
 
-  // Create the browser window
+  // Create native desktop window
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
@@ -65,12 +65,21 @@ async function createWindow() {
     minHeight: 700,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-      webSecurity: true
+      nodeIntegration: true,
+      contextIsolation: false, // Enable for native desktop features
+      enableRemoteModule: true,
+      webSecurity: false // Allow local file access
     },
     show: false,
-    titleBarStyle: 'default'
+    titleBarStyle: 'default',
+    frame: true, // Native Windows frame
+    autoHideMenuBar: false, // Show menu bar
+    resizable: true,
+    maximizable: true,
+    minimizable: true,
+    closable: true,
+    fullscreenable: true,
+    title: 'Load Cell Monitor Pro v1.0'
   });
 
   // Load app
