@@ -474,7 +474,7 @@ const LoadCellDashboard = () => {
                   </div>
                   
                   <div className="form-group">
-                    <label>Baud Rate:</label>
+                    <label>BAUD RATE:</label>
                     <select
                       value={baudRate}
                       onChange={(e) => setBaudRate(parseInt(e.target.value))}
