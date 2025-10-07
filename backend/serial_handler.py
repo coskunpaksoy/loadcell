@@ -264,32 +264,126 @@ class LoadCellSerialHandler:
             logger.error(f"Error processing line '{line}': {e}")
     
     def parse_weight_data(self, data: str) -> Optional[Dict]:
-        """Parse weight data from various load cell formats"""
+        """Parse weight data from REAL load cell formats"""
         data = data.strip()
         
-        # Try different parsing patterns
-        for pattern_name, pattern in self.patterns.items():
+        # Remove any non-printable characters
+        data = ''.join(char for char in data if char.isprintable() or char.isspace())
+        
+        logger.debug(f"Parsing raw data: '{data}'")
+        
+        # Enhanced parsing patterns for real load cells
+        enhanced_patterns = {
+            # Standard decimal format: "  12.345 kg" or "12.345"
+            'standard': re.compile(r'\s*([+-]?\d*\.?\d+)\s*(kg|g|lb|oz|lbs)?\s*$', re.IGNORECASE),
+            
+            # Mettler Toledo: "S    12.345 kg" or "D    12.345 kg"
+            'mettler': re.compile(r'[SD]\s+([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s*$', re.IGNORECASE),
+            
+            # Sartorius: "12.345 kg ST" (ST=Stable)
+            'sartorius': re.compile(r'([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s+(ST|US|OL)?\s*$', re.IGNORECASE),
+            
+            # Ohaus: "  12.345 kg   OK"
+            'ohaus': re.compile(r'\s*([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s+(OK|OL|US)?\s*$', re.IGNORECASE),
+            
+            # AND scales: "12.345,kg"
+            'and_scale': re.compile(r'([+-]?\d*\.?\d+)[,\s]*(kg|g|lb|oz)\s*$', re.IGNORECASE),
+            
+            # A&D weighing: "+12.345kg"
+            'ad_weighing': re.compile(r'([+-]?\d*\.?\d+)(kg|g|lb|oz)\s*$', re.IGNORECASE),
+            
+            # Generic with status: "WT: 12.345 kg STABLE"
+            'generic_status': re.compile(r'(?:WT:?)?\s*([+-]?\d*\.?\d+)\s*(kg|g|lb|oz)?\s*(?:STABLE|OK|ST)?\s*$', re.IGNORECASE),
+            
+            # Scientific notation: "1.2345E+02"
+            'scientific': re.compile(r'([+-]?\d*\.?\d+[eE][+-]?\d+)\s*(kg|g|lb|oz)?\s*$', re.IGNORECASE),
+            
+            # Custom protocol: "WEIGHT:12.345,UNIT:kg"
+            'custom': re.compile(r'WEIGHT:([+-]?\d*\.?\d+),UNIT:(\w+)', re.IGNORECASE),
+            
+            # HBM/HBK format: "12.345 N" (Force in Newtons)
+            'hbm_force': re.compile(r'([+-]?\d*\.?\d+)\s*(N|kN|mN)\s*$', re.IGNORECASE),
+            
+            # Simple integer format: "12345" (in grams)
+            'integer_grams': re.compile(r'^([+-]?\d{3,})\s*$'),
+            
+            # Decimal with commas: "12,345.67 kg" (European format)
+            'european_decimal': re.compile(r'([+-]?\d{1,3}(?:,\d{3})*\.?\d*)\s*(kg|g|lb|oz)?\s*$', re.IGNORECASE)
+        }
+        
+        # Try enhanced patterns first
+        for pattern_name, pattern in enhanced_patterns.items():
             match = pattern.search(data)
             if match:
                 try:
-                    if pattern_name == 'custom':
-                        weight = float(match.group(1))
-                        unit = match.group(2)
-                    else:
-                        weight = float(match.group(1))
-                        unit = match.group(2) if match.group(2) else 'kg'
+                    weight_str = match.group(1)
                     
-                    return {
-                        'weight': weight,
-                        'unit': unit,
-                        'raw_data': data,
-                        'pattern': pattern_name,
-                        'timestamp': time.time()
-                    }
-                except (ValueError, IndexError):
+                    # Handle European decimal format
+                    if pattern_name == 'european_decimal':
+                        weight_str = weight_str.replace(',', '')
+                    
+                    # Handle integer grams (convert to kg)
+                    if pattern_name == 'integer_grams':
+                        weight = float(weight_str) / 1000.0  # Convert grams to kg
+                        unit = 'kg'
+                    # Handle force units (convert to mass assuming 1kg = 9.81N)
+                    elif pattern_name == 'hbm_force':
+                        force = float(weight_str)
+                        unit_force = match.group(2).upper() if match.group(2) else 'N'
+                        
+                        # Convert force to mass (approximate)
+                        if unit_force == 'N':
+                            weight = force / 9.81
+                        elif unit_force == 'KN':
+                            weight = (force * 1000) / 9.81
+                        elif unit_force == 'MN':
+                            weight = (force / 1000) / 9.81
+                        else:
+                            weight = force / 9.81
+                        unit = 'kg'
+                    else:
+                        weight = float(weight_str)
+                        
+                        if pattern_name == 'custom':
+                            unit = match.group(2).lower()
+                        else:
+                            unit = match.group(2).lower() if match.group(2) else 'kg'
+                    
+                    # Validate reasonable weight range
+                    if -10000 <= weight <= 10000:  # Reasonable range for most applications
+                        logger.debug(f"Successfully parsed: {weight} {unit} using pattern {pattern_name}")
+                        return {
+                            'weight': weight,
+                            'unit': unit,
+                            'raw_data': data,
+                            'pattern': pattern_name,
+                            'timestamp': time.time()
+                        }
+                    else:
+                        logger.debug(f"Weight {weight} out of reasonable range, skipping")
+                        
+                except (ValueError, IndexError) as e:
+                    logger.debug(f"Pattern {pattern_name} matched but parsing failed: {e}")
                     continue
         
-        logger.debug(f"Could not parse weight data: {data}")
+        # If no pattern matched, try to extract any number
+        number_match = re.search(r'([+-]?\d*\.?\d+)', data)
+        if number_match:
+            try:
+                weight = float(number_match.group(1))
+                if -10000 <= weight <= 10000:
+                    logger.debug(f"Fallback parsing: extracted {weight} from '{data}'")
+                    return {
+                        'weight': weight,
+                        'unit': 'kg',
+                        'raw_data': data,
+                        'pattern': 'fallback',
+                        'timestamp': time.time()
+                    }
+            except ValueError:
+                pass
+        
+        logger.debug(f"Could not parse weight data: '{data}'")
         return None
     
     def send_command(self, command: str) -> bool:
