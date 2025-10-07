@@ -441,6 +441,87 @@ const LoadCellDashboard = () => {
               </div>
             </div>
 
+            {/* Serial Connection Section */}
+            <div className="settings-section">
+              <h3>RS232 Seri Port Bağlantısı</h3>
+              <div className="settings-form">
+                <div className="connection-status-bar">
+                  <span className={`connection-indicator ${serialConnected ? 'connected' : 'disconnected'}`}>
+                    {serialConnected ? '● Bağlı' : '● Bağlantısız'}
+                  </span>
+                  <button 
+                    className="refresh-btn" 
+                    onClick={loadSerialPorts}
+                    title="Portları Yenile"
+                  >
+                    🔄
+                  </button>
+                </div>
+                
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>COM Port:</label>
+                    <select
+                      value={selectedPort}
+                      onChange={(e) => setSelectedPort(e.target.value)}
+                      disabled={serialConnected}
+                    >
+                      <option value="">Port Seçin</option>
+                      {serialPorts.map((port) => (
+                        <option key={port.port} value={port.port}>
+                          {port.port} - {port.description}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  
+                  <div className="form-group">
+                    <label>Baud Rate:</label>
+                    <select
+                      value={baudRate}
+                      onChange={(e) => setBaudRate(parseInt(e.target.value))}
+                      disabled={serialConnected}
+                    >
+                      <option value={1200}>1200</option>
+                      <option value={2400}>2400</option>
+                      <option value={4800}>4800</option>
+                      <option value={9600}>9600</option>
+                      <option value={19200}>19200</option>
+                      <option value={38400}>38400</option>
+                      <option value={57600}>57600</option>
+                      <option value={115200}>115200</option>
+                    </select>
+                  </div>
+                </div>
+                
+                <div className="serial-buttons">
+                  {!serialConnected ? (
+                    <button 
+                      className="connect-btn"
+                      onClick={handleSerialConnect}
+                      disabled={!selectedPort}
+                    >
+                      🔌 Bağlan
+                    </button>
+                  ) : (
+                    <button 
+                      className="disconnect-btn"
+                      onClick={handleSerialDisconnect}
+                    >
+                      ❌ Bağlantıyı Kes
+                    </button>
+                  )}
+                </div>
+                
+                <div className="serial-info">
+                  <small>
+                    Load cell cihazınızı RS232 kablosu ile bilgisayarınıza bağlayın.
+                    Cihazınızın protokolü otomatik olarak algılanacaktır.
+                  </small>
+                </div>
+              </div>
+            </div>
+
             {/* Alarm Settings Section */}
             <div className="settings-section">
               <h3>Alarm Ayarları</h3>
