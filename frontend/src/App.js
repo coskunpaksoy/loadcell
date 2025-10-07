@@ -25,6 +25,10 @@ const LoadCellDashboard = () => {
     date_time: '',
     operator: ''
   });
+  const [serialPorts, setSerialPorts] = useState([]);
+  const [selectedPort, setSelectedPort] = useState('');
+  const [baudRate, setBaudRate] = useState(9600);
+  const [serialConnected, setSerialConnected] = useState(false);
   const [statistics, setStatistics] = useState(null);
   const [activeTab, setActiveTab] = useState('monitor');
 
