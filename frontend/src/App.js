@@ -338,7 +338,7 @@ const LoadCellDashboard = () => {
                 <span className="info-value">{systemInfo.date_time || 'Belirtilmedi'}</span>
               </div>
               <div className="info-item">
-                <span className="info-label">Operatör:</span>
+                <span className="info-label">Operator:</span>
                 <span className="info-value">{systemInfo.operator || 'Belirtilmedi'}</span>
               </div>
             </div>
