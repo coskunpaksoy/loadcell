@@ -379,7 +379,7 @@ const LoadCellDashboard = () => {
 
           {/* Real-time Chart */}
           <div className="chart-section">
-            <h3>Gerçek Zamanlı Grafik</h3>
+            <h3>GERÇEK ZAMANLI GRAFİK</h3>
             <SimpleChart data={chartData} />
           </div>
         </div>
