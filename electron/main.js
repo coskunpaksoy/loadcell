@@ -65,10 +65,11 @@ async function createWindow() {
     minHeight: 700,
     icon: path.join(__dirname, 'assets', 'icon.png'),
     webPreferences: {
-      nodeIntegration: true,
-      contextIsolation: false, // Enable for native desktop features
-      enableRemoteModule: true,
-      webSecurity: false // Allow local file access
+      nodeIntegration: false,
+      contextIsolation: true,
+      enableRemoteModule: false,
+      webSecurity: true,
+      preload: path.join(__dirname, 'preload.js')
     },
     show: false,
     titleBarStyle: 'default',
