@@ -217,6 +217,35 @@ const LoadCellDashboard = () => {
     }
   };
 
+  const handleSerialConnect = async () => {
+    try {
+      const response = await axios.post(`${API}/serial/connect`, null, {
+        params: { port: selectedPort, baudrate: baudRate }
+      });
+      
+      if (response.data.connected) {
+        setSerialConnected(true);
+        alert('Serial bağlantısı başarılı!');
+      } else {
+        alert('Serial bağlantısı başarısız: ' + (response.data.error || 'Bilinmeyen hata'));
+      }
+    } catch (error) {
+      console.error('Error connecting serial:', error);
+      alert('Serial bağlantı hatası!');
+    }
+  };
+
+  const handleSerialDisconnect = async () => {
+    try {
+      await axios.post(`${API}/serial/disconnect`);
+      setSerialConnected(false);
+      alert('Serial bağlantısı kesildi!');
+    } catch (error) {
+      console.error('Error disconnecting serial:', error);
+      alert('Serial bağlantı kesme hatası!');
+    }
+  };
+
   // Simple Chart Component
   const SimpleChart = ({ data }) => {
     if (!data || data.length === 0) return <div>Veri yükleniyor...</div>;
