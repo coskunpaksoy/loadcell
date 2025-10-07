@@ -50,6 +50,10 @@ system_info = {
     "operator": ""
 }
 
+# Serial connection settings
+use_serial_connection = False
+last_serial_data = None
+
 # Models
 class LoadCellReading(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
