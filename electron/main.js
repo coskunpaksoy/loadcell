@@ -94,6 +94,9 @@ async function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
     
+    // Start real-time data broadcasting
+    startWeightDataBroadcast();
+    
     if (isDev) {
       mainWindow.webContents.openDevTools();
     }
