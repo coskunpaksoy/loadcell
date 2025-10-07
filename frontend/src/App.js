@@ -464,7 +464,7 @@ const LoadCellDashboard = () => {
                       onChange={(e) => setSelectedPort(e.target.value)}
                       disabled={serialConnected}
                     >
-                      <option value="">Port Seçin</option>
+                      <option value="">PORT SEÇİN</option>
                       {serialPorts.map((port) => (
                         <option key={port.port} value={port.port}>
                           {port.port} - {port.description}
