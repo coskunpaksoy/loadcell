@@ -116,10 +116,25 @@ def apply_tare(calibrated_weight: float) -> float:
     return max(0.0, calibrated_weight - tare_weight)
 
 async def get_current_reading() -> LoadCellReading:
-    """Get current load cell reading"""
-    global current_weight, min_weight, max_weight
+    """Get current load cell reading (from serial or simulation)"""
+    global current_weight, min_weight, max_weight, last_serial_data
     
-    raw_value = simulate_load_cell_raw_reading()
+    if use_serial_connection and serial_handler.is_connected:
+        # Try to get real serial data
+        serial_data = serial_handler.get_latest_data()
+        if serial_data:
+            last_serial_data = serial_data
+            raw_value = serial_data['weight']
+        elif last_serial_data:
+            # Use last known serial data if no new data available
+            raw_value = last_serial_data['weight']
+        else:
+            # Fallback to simulation if no serial data
+            raw_value = simulate_load_cell_raw_reading()
+    else:
+        # Use simulation
+        raw_value = simulate_load_cell_raw_reading()
+    
     calibrated = calibrate_reading(raw_value)
     final_weight = apply_tare(calibrated)
     
@@ -134,7 +149,8 @@ async def get_current_reading() -> LoadCellReading:
     reading = LoadCellReading(
         raw_value=raw_value,
         calibrated_weight=calibrated,
-        tare_applied=final_weight
+        tare_applied=final_weight,
+        unit="kg"  # Default unit, could be from serial data
     )
     
     # Store in database
