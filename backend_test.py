@@ -177,6 +177,115 @@ class LoadCellAPITester:
             self.tests_run += 1
             return False
 
+    def test_system_info_get(self):
+        """Test getting system information"""
+        success, response = self.run_test("Get System Info", "GET", "settings/system", 200)
+        if success:
+            expected_fields = ['part_number', 'serial_number', 'date_time', 'operator']
+            for field in expected_fields:
+                if field not in response:
+                    print(f"❌ Missing system info field: {field}")
+                    return False
+            print(f"✅ System info retrieved successfully")
+        return success
+
+    def test_system_info_post(self):
+        """Test setting system information"""
+        test_data = {
+            "part_number": "TEST-PART-001",
+            "serial_number": "SN-123456789",
+            "date_time": "2024-01-15T10:30:00",
+            "operator": "Test Operator"
+        }
+        success, response = self.run_test(
+            "Set System Info", 
+            "POST", 
+            "settings/system", 
+            200,
+            data=test_data
+        )
+        if success and 'data' in response:
+            # Verify the data was set correctly
+            for key, value in test_data.items():
+                if response['data'].get(key) != value:
+                    print(f"❌ System info field {key} not set correctly")
+                    return False
+            print(f"✅ System info set successfully")
+        return success
+
+    def test_serial_ports(self):
+        """Test getting available serial ports"""
+        success, response = self.run_test("Get Serial Ports", "GET", "serial/ports", 200)
+        if success:
+            if 'ports' in response:
+                print(f"✅ Serial ports endpoint working, found {len(response['ports'])} ports")
+                return True
+            else:
+                print(f"❌ Missing 'ports' field in response")
+                return False
+        return success
+
+    def test_serial_status(self):
+        """Test getting serial connection status"""
+        success, response = self.run_test("Get Serial Status", "GET", "serial/status", 200)
+        if success:
+            expected_fields = ['connected']
+            for field in expected_fields:
+                if field not in response:
+                    print(f"❌ Missing serial status field: {field}")
+                    return False
+            print(f"✅ Serial status retrieved: Connected={response.get('connected', False)}")
+        return success
+
+    def test_serial_connect(self):
+        """Test serial connection (will fail without real port, but should handle gracefully)"""
+        success, response = self.run_test(
+            "Serial Connect", 
+            "POST", 
+            "serial/connect", 
+            200,
+            params={"port": "COM1", "baudrate": 9600}
+        )
+        if success:
+            # Should return connection status even if failed
+            if 'connected' in response:
+                print(f"✅ Serial connect endpoint working (Connected: {response['connected']})")
+                return True
+            else:
+                print(f"❌ Missing 'connected' field in response")
+                return False
+        return success
+
+    def test_serial_disconnect(self):
+        """Test serial disconnection"""
+        success, response = self.run_test("Serial Disconnect", "POST", "serial/disconnect", 200)
+        if success:
+            if 'connected' in response:
+                print(f"✅ Serial disconnect endpoint working")
+                return True
+            else:
+                print(f"✅ Serial disconnect successful (basic response)")
+                return True
+        return success
+
+    def test_serial_command(self):
+        """Test sending serial command"""
+        success, response = self.run_test(
+            "Serial Command", 
+            "POST", 
+            "serial/command", 
+            200,
+            params={"command": "TEST"}
+        )
+        if success:
+            if 'success' in response:
+                print(f"✅ Serial command endpoint working (Success: {response['success']})")
+                return True
+            else:
+                print(f"❌ Missing 'success' field in response")
+                return False
+        return success
+
 def main():
     print("🚀 Starting Load Cell Monitoring System API Tests")
     print("=" * 60)
