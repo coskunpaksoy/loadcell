@@ -90,6 +90,8 @@ const LoadCellDashboard = () => {
     loadAlarmSettings();
     loadSystemInfo();
     loadStatistics();
+    loadSerialPorts();
+    checkSerialStatus();
   }, []);
 
   const loadSystemInfo = async () => {
