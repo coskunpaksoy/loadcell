@@ -180,15 +180,36 @@ async def get_current_weight():
 async def set_tare():
     """Set current weight as tare (zero)"""
     global tare_weight, min_weight, max_weight
-    raw_value = simulate_load_cell_raw_reading()
-    calibrated = calibrate_reading(raw_value)
-    tare_weight = calibrated
+    
+    if use_serial_connection and serial_handler.is_connected:
+        # Send tare command to serial device
+        tare_success = serial_handler.tare()
+        if tare_success:
+            # Wait a moment for the device to process
+            await asyncio.sleep(1.0)
+            # Get the new reading
+            reading = await get_current_reading()
+            tare_weight = reading.calibrated_weight
+        else:
+            # Fallback to manual tare
+            raw_value = simulate_load_cell_raw_reading()
+            calibrated = calibrate_reading(raw_value)
+            tare_weight = calibrated
+    else:
+        # Simulation mode tare
+        raw_value = simulate_load_cell_raw_reading()
+        calibrated = calibrate_reading(raw_value)
+        tare_weight = calibrated
     
     # Reset min/max after tare
     min_weight = float('inf')
     max_weight = float('-inf')
     
-    return {"message": "Tare set successfully", "tare_weight": tare_weight}
+    return {
+        "message": "Tare set successfully", 
+        "tare_weight": tare_weight,
+        "serial_connected": use_serial_connection and serial_handler.is_connected
+    }
 
 @api_router.post("/calibrate")
 async def calibrate_system(known_weight: float):
