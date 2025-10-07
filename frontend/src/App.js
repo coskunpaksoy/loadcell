@@ -390,7 +390,7 @@ const LoadCellDashboard = () => {
           <div className="settings-sections">
             {/* System Information Section */}
             <div className="settings-section">
-              <h3>Sistem Bilgileri</h3>
+              <h3>SİSTEM BİLGİLERİ</h3>
               <div className="settings-form">
                 <div className="form-row">
                   <div className="form-group">
