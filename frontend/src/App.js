@@ -499,7 +499,7 @@ const LoadCellDashboard = () => {
                       onClick={handleSerialConnect}
                       disabled={!selectedPort}
                     >
-                      🔌 Bağlan
+                      🔌 BAĞLAN
                     </button>
                   ) : (
                     <button 
