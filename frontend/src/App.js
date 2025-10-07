@@ -522,7 +522,7 @@ const LoadCellDashboard = () => {
 
             {/* Alarm Settings Section */}
             <div className="settings-section">
-              <h3>Alarm Ayarları</h3>
+              <h3>ALARM AYARLARI</h3>
               <div className="settings-form">
                 <div className="form-group">
                   <label>
