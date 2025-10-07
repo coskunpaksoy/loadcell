@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 
 class LoadCellAPITester:
-    def __init__(self, base_url="http://localhost:8001"):
+    def __init__(self, base_url="https://force-measure.preview.emergentagent.com"):
         self.base_url = base_url
         self.api_url = f"{base_url}/api"
         self.tests_run = 0
