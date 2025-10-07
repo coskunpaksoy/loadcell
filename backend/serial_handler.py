@@ -37,12 +37,45 @@ class LoadCellSerialHandler:
     def get_available_ports(self) -> List[Dict[str, str]]:
         """Get list of available serial ports"""
         ports = []
-        for port in serial.tools.list_ports.comports():
-            ports.append({
-                'port': port.device,
-                'description': port.description,
-                'manufacturer': getattr(port, 'manufacturer', 'Unknown')
-            })
+        
+        try:
+            # Real serial port detection
+            for port in serial.tools.list_ports.comports():
+                ports.append({
+                    'port': port.device,
+                    'description': port.description or 'Serial Port',
+                    'manufacturer': getattr(port, 'manufacturer', 'Unknown'),
+                    'vid': getattr(port, 'vid', None),
+                    'pid': getattr(port, 'pid', None)
+                })
+                
+        except Exception as e:
+            logger.warning(f"Real port detection failed: {e}")
+        
+        # If no real ports found, add simulated ports for testing
+        if not ports:
+            # Common Windows COM ports for testing/simulation
+            simulated_ports = [
+                {'port': 'COM1', 'description': 'Seri Port (COM1)', 'manufacturer': 'Standard'},
+                {'port': 'COM2', 'description': 'Seri Port (COM2)', 'manufacturer': 'Standard'}, 
+                {'port': 'COM3', 'description': 'USB-Serial Port (COM3)', 'manufacturer': 'FTDI'},
+                {'port': 'COM4', 'description': 'USB-Serial Port (COM4)', 'manufacturer': 'Prolific'},
+                {'port': 'COM5', 'description': 'Load Cell Interface (COM5)', 'manufacturer': 'Custom'},
+            ]
+            
+            # Add simulated ports with note
+            for sim_port in simulated_ports:
+                sim_port['description'] += ' (Simulated)'
+                sim_port['vid'] = None
+                sim_port['pid'] = None
+                ports.append(sim_port)
+            
+            logger.info("Added simulated COM ports for testing")
+            
+        # Sort ports by port name
+        ports.sort(key=lambda x: x['port'])
+        
+        logger.info(f"Found {len(ports)} serial ports")
         return ports
     
     def connect(self, port: str, baudrate: int = 9600, timeout: float = 1.0) -> bool:
