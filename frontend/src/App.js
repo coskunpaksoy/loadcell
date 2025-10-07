@@ -370,10 +370,10 @@ const LoadCellDashboard = () => {
           {/* Control Buttons */}
           <div className="control-buttons">
             <button className="tare-btn" onClick={handleTare}>
-              🔄 Sıfırla (Tare)
+              🔄 SIFIRLA (TARE)
             </button>
             <button className="calibrate-btn" onClick={handleCalibrate}>
-              ⚖️ Kalibre Et
+              ⚖️ KALİBRE ET
             </button>
           </div>
 
