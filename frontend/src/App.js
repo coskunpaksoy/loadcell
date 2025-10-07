@@ -441,7 +441,7 @@ const LoadCellDashboard = () => {
 
             {/* Serial Connection Section */}
             <div className="settings-section">
-              <h3>RS232 Seri Port Bağlantısı</h3>
+              <h3>RS232 SERİ PORT BAĞLANTISI</h3>
               <div className="settings-form">
                 <div className="connection-status-bar">
                   <span className={`connection-indicator ${serialConnected ? 'connected' : 'disconnected'}`}>
