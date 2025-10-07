@@ -458,7 +458,7 @@ const LoadCellDashboard = () => {
                 
                 <div className="form-row">
                   <div className="form-group">
-                    <label>COM Port:</label>
+                    <label>COM PORT:</label>
                     <select
                       value={selectedPort}
                       onChange={(e) => setSelectedPort(e.target.value)}
