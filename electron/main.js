@@ -104,6 +104,7 @@ async function createWindow() {
 
   // Handle window closed
   mainWindow.on('closed', () => {
+    stopWeightDataBroadcast();
     mainWindow = null;
   });
 
