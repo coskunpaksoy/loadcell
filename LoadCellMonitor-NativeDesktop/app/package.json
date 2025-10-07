@@ -1,0 +1,21 @@
+{
+  "name": "load-cell-monitor",
+  "version": "1.0.0",
+  "description": "Professional Load Cell Monitoring System with RS232 Support",
+  "main": "electron/main.js",
+  "author": "Load Cell Systems",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "dependencies": {
+    "electron-is-dev": "^2.0.0",
+    "node-pty": "^0.10.1",
+    "tree-kill": "^1.2.2",
+    "axios": "^1.6.0"
+  },
+  "devDependencies": {
+    "electron": "^26.0.0"
+  }
+}
