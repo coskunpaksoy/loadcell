@@ -79,7 +79,7 @@ class LoadCellSerialHandler:
         return ports
     
     def connect(self, port: str, baudrate: int = 9600, timeout: float = 1.0) -> bool:
-        """Connect to serial port"""
+        """Connect to serial port - REAL hardware connection"""
         try:
             if self.is_connected:
                 self.disconnect()
@@ -87,46 +87,80 @@ class LoadCellSerialHandler:
             self.port = port
             self.baudrate = baudrate
             
-            # Check if this is a simulated port
-            if port.startswith('COM') and 'Simulated' in port:
-                # Simulated connection for testing
-                logger.info(f"Simulated connection to {port} at {baudrate} baud")
-                self.is_connected = True
-                self.start_reading()  # This will generate simulated data
-                return True
+            logger.info(f"Attempting REAL serial connection to {port} at {baudrate} baud")
             
-            # Try real serial connection
-            self.serial_connection = serial.Serial(
-                port=port,
-                baudrate=baudrate,
-                bytesize=serial.EIGHTBITS,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                timeout=timeout,
-                xonxoff=False,
-                rtscts=False,
-                dsrdtr=False
-            )
-            
-            if self.serial_connection and self.serial_connection.is_open:
-                self.is_connected = True
-                logger.info(f"Successfully connected to {port} at {baudrate} baud")
-                self.start_reading()
-                return True
-            else:
-                logger.error(f"Failed to open port {port}")
-                return False
+            # Try real serial connection FIRST
+            try:
+                self.serial_connection = serial.Serial(
+                    port=port,
+                    baudrate=baudrate,
+                    bytesize=serial.EIGHTBITS,
+                    parity=serial.PARITY_NONE,
+                    stopbits=serial.STOPBITS_ONE,
+                    timeout=timeout,
+                    xonxoff=False,
+                    rtscts=False,
+                    dsrdtr=False
+                )
                 
-        except serial.SerialException as e:
-            logger.warning(f"Serial connection failed: {e}, trying simulation mode")
-            # Fall back to simulation mode
-            self.is_connected = True
-            logger.info(f"Using simulation mode for {port}")
-            self.start_reading()
-            return True
+                if self.serial_connection and self.serial_connection.is_open:
+                    self.is_connected = True
+                    logger.info(f"✅ REAL hardware connection established to {port}")
+                    
+                    # Send initialization commands to load cell
+                    self._initialize_load_cell()
+                    
+                    self.start_reading()
+                    return True
+                    
+            except serial.SerialException as serial_error:
+                logger.warning(f"Real serial connection failed: {serial_error}")
+                
+                # Only use simulation if explicitly a simulated port
+                if 'Simulated' in port or 'simulated' in port.lower():
+                    logger.info(f"Using simulation mode for {port}")
+                    self.is_connected = True
+                    self.start_reading()
+                    return True
+                else:
+                    # Real port failed - don't fall back to simulation
+                    logger.error(f"Failed to connect to real hardware on {port}")
+                    return False
+                    
         except Exception as e:
             logger.error(f"Unexpected error connecting to serial: {e}")
             return False
+            
+    def _initialize_load_cell(self):
+        """Initialize load cell with standard commands"""
+        try:
+            if not self.serial_connection:
+                return
+                
+            # Clear any existing data
+            self.serial_connection.flushInput()
+            self.serial_connection.flushOutput()
+            
+            # Send initialization commands (common for most load cells)
+            init_commands = [
+                'Z\r\n',      # Zero/Tare command
+                'P\r\n',      # Print current weight
+                'U\r\n',      # Set units
+                'S\r\n',      # Status request
+            ]
+            
+            for cmd in init_commands:
+                try:
+                    self.serial_connection.write(cmd.encode('ascii'))
+                    time.sleep(0.1)
+                    logger.debug(f"Sent initialization command: {cmd.strip()}")
+                except:
+                    continue
+                    
+            logger.info("Load cell initialization completed")
+            
+        except Exception as e:
+            logger.error(f"Load cell initialization error: {e}")
     
     def disconnect(self):
         """Disconnect from serial port"""
