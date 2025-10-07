@@ -2,6 +2,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import './App.css';
 import axios from 'axios';
 
+// Configure axios for offline operation
+axios.defaults.timeout = 5000; // 5 second timeout
+axios.defaults.baseURL = ''; // No external dependencies
+
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
